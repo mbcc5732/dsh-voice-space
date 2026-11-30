@@ -1,6 +1,6 @@
 # dsh-voice-space
 
-[![DSH Market](https://raw.githubusercontent.com/2BingLing/dsh-market/master/assets/readme/badge-listed-zh.svg)](https://dsh.market/)
+[![DSH Market](./assets/badge-listed-zh.svg)](https://dsh.market/)
 
 给 DeepSeek Harness 的会话输入框加上「空格键说话」，交互对齐豆包：
 

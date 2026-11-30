@@ -1,6 +1,6 @@
 # dsh-voice-space
 
-[![DSH Market](https://raw.githubusercontent.com/2BingLing/dsh-market/master/assets/readme/badge-listed-en.svg)](https://dsh.market/)
+[![DSH Market](./assets/badge-listed-en.svg)](https://dsh.market/)
 
 Space-to-talk for the DeepSeek Harness composer — the same gesture Doubao uses.
 
