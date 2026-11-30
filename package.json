@@ -1,0 +1,56 @@
+{
+  "name": "@local/dsh-voice-space",
+  "version": "1.0.2",
+  "type": "module",
+  "description": "空格键语音输入：在会话输入框按住空格开始录音、松开自动停止并识别写入草稿，短按空格仍是普通空格。复用官方语音输入 Bundle 的录音与识别链路。",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "cordis",
+    "cordis-plugin",
+    "plugin",
+    "voice",
+    "voice-input",
+    "speech-to-text",
+    "sensevoice",
+    "hotkey",
+    "keyboard-shortcut"
+  ],
+  "author": "34394",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mbcc5732/dsh-voice-space"
+  },
+  "homepage": "https://github.com/mbcc5732/dsh-voice-space#readme",
+  "bugs": {
+    "url": "https://github.com/mbcc5732/dsh-voice-space/issues"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "README.zh.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  }
+}

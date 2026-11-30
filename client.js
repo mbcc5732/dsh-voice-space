@@ -1,0 +1,240 @@
+window.__ModuleLoader__.load({
+  id: '@local/dsh-voice-space',
+  factory(require) {
+    const React = require('react')
+    const h = React.createElement
+
+    // Hold the space bar this long and the press becomes a voice take; a
+    // shorter press is still a plain space. 260ms keeps fast typing intact.
+    const HOLD_MS = 260
+    // After the key is released, give the recorder up to this long to reach the
+    // "recording" state before giving up (microphone permission is the usual
+    // source of the delay on a first take).
+    const STOP_WAIT_MS = 6000
+    const LOG_ROUTE = '/api/dsh-voice-space/log'
+
+    // The official voice plugin labels its two buttons through locale strings.
+    // Matching labels is the only stable handle: the CSS classes are hashed per
+    // build, and the trigger has no data attribute of its own.
+    const START_LABELS = ['开始录音', '听写', 'Start recording', 'Dictate']
+    const STOP_LABELS = ['停止并识别', 'Stop and transcribe']
+
+    let composer = null
+    let pressing = false
+    let startedAt = 0
+    let recordingTake = false
+    let holdTimer = null
+    let waiter = null
+
+    function diag(payload) {
+      try {
+        fetch(LOG_ROUTE, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload),
+        }).catch(() => { })
+      } catch { }
+    }
+
+    function describe(element) {
+      if (!element) return 'null'
+      const tag = (element.tagName || '?').toLowerCase()
+      const cls = typeof element.className === 'string' ? element.className.slice(0, 40) : ''
+      return `${tag}.${cls}`
+    }
+
+    function labelButton(labels) {
+      for (const label of labels) {
+        const element = document.querySelector(`button[aria-label="${label}"]`)
+        if (element && (element.offsetWidth || element.offsetHeight)) return element
+      }
+      return null
+    }
+
+    const startButton = () => labelButton(START_LABELS)
+    const stopButton = () => labelButton(STOP_LABELS)
+    // The official plugin replaces the trigger with the capture row while a take
+    // is open; its presence is what tells us the take actually started.
+    const captureRow = () => document.querySelector('[data-voice-activity]')
+
+    function visibleLabels() {
+      const out = []
+      for (const button of document.querySelectorAll('button[aria-label]')) {
+        if (!(button.offsetWidth || button.offsetHeight)) continue
+        out.push(button.getAttribute('aria-label'))
+        if (out.length >= 12) break
+      }
+      return out
+    }
+
+    function editableFocus() {
+      const element = document.activeElement
+      if (!element) return false
+      if (element.isContentEditable) return true
+      if (element.tagName === 'TEXTAREA') return true
+      if (element.tagName === 'INPUT') {
+        const type = (element.type || 'text').toLowerCase()
+        return type === 'text' || type === 'search'
+      }
+      return false
+    }
+
+    function cancelWaiter() {
+      if (waiter === null) return
+      waiter.observer.disconnect()
+      clearTimeout(waiter.timer)
+      waiter = null
+    }
+
+    function waitThenStop() {
+      const stop = stopButton()
+      if (stop) { stop.click(); return }
+      cancelWaiter()
+      const observer = new MutationObserver(() => {
+        const next = stopButton()
+        if (next === null) return
+        cancelWaiter()
+        next.click()
+      })
+      const timer = setTimeout(cancelWaiter, STOP_WAIT_MS)
+      waiter = { observer, timer }
+      observer.observe(document.body, {
+        childList: true, subtree: true, attributes: true, characterData: true,
+      })
+    }
+
+    /**
+     * A short press must still produce a space. The draft action is preferred so
+     * the editor model stays in sync; execCommand is the fallback.
+     */
+    function insertSpace() {
+      try {
+        if (composer && typeof composer.insertText === 'function'
+          && typeof composer.captureInsertion === 'function') {
+          if (composer.insertText(' ', composer.captureInsertion())) return
+        }
+      } catch (error) { /* fall through */ }
+      try { document.execCommand('insertText', false, ' ') } catch (error) { /* nothing else */ }
+    }
+
+    function clearPress() {
+      pressing = false
+      recordingTake = false
+      if (holdTimer !== null) { clearTimeout(holdTimer); holdTimer = null }
+    }
+
+    function onKeyDown(event) {
+      if (event.code !== 'Space' && event.key !== ' ') return
+      if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
+      // A Chinese IME selects candidates with the space bar; never take that
+      // key from the IME.
+      if (event.isComposing || event.keyCode === 229) return
+      if (pressing) {
+        // Auto-repeat while the key is held: keep swallowing it so no spaces
+        // pile up in the draft.
+        if (event.repeat) { event.preventDefault(); event.stopPropagation() }
+        return
+      }
+      if (captureRow() !== null) {
+        diag({ stage: 'keydown-skip', why: 'take open' })
+        return
+      }
+      if (!editableFocus()) {
+        diag({ stage: 'keydown-skip', why: 'focus', active: describe(document.activeElement) })
+        return
+      }
+      const trigger = startButton()
+      if (trigger === null) {
+        diag({ stage: 'keydown-skip', why: 'no trigger', labels: visibleLabels() })
+        return
+      }
+
+      event.preventDefault()
+      event.stopPropagation()
+      pressing = true
+      startedAt = Date.now()
+      diag({ stage: 'keydown-armed', active: describe(document.activeElement) })
+      holdTimer = setTimeout(() => {
+        holdTimer = null
+        if (!pressing) return
+        const button = startButton()
+        if (button === null) { diag({ stage: 'hold-no-trigger' }); clearPress(); return }
+        recordingTake = true
+        diag({ stage: 'hold-trigger', label: button.getAttribute('aria-label') })
+        try {
+          button.click()
+          diag({ stage: 'trigger-clicked', row: captureRow() !== null })
+        } catch (error) {
+          diag({ stage: 'trigger-failed', error: String(error) })
+          clearPress()
+        }
+      }, HOLD_MS)
+    }
+
+    function onKeyUp(event) {
+      if (event.code !== 'Space' && event.key !== ' ') return
+      if (!pressing) return
+      event.preventDefault()
+      event.stopPropagation()
+      const tookVoice = recordingTake
+      const held = Date.now() - startedAt
+      clearPress()
+      if (!tookVoice) {
+        if (held < HOLD_MS) { diag({ stage: 'short-press-space', held }); insertSpace() }
+        return
+      }
+      diag({ stage: 'keyup-stop', held, row: captureRow() !== null })
+      waitThenStop()
+    }
+
+    function onBeforeInput(event) {
+      if (!pressing) return
+      const data = event.data
+      if (data === null || data === undefined || data === ' ' || data === '\u00a0') {
+        event.preventDefault()
+        diag({ stage: 'beforeinput-blocked', inputType: event.inputType })
+      }
+    }
+
+    function onBlur() {
+      if (pressing && !recordingTake) clearPress()
+      cancelWaiter()
+    }
+
+    function HotkeyBridge(props) {
+      const inputActions = props && props.inputActions
+      React.useEffect(() => {
+        if (!inputActions) return undefined
+        composer = inputActions
+        window.addEventListener('keydown', onKeyDown, true)
+        window.addEventListener('keyup', onKeyUp, true)
+        window.addEventListener('beforeinput', onBeforeInput, true)
+        window.addEventListener('blur', onBlur, true)
+        diag({ stage: 'mounted', actions: Object.keys(inputActions).slice(0, 8) })
+        return () => {
+          window.removeEventListener('keydown', onKeyDown, true)
+          window.removeEventListener('keyup', onKeyUp, true)
+          window.removeEventListener('beforeinput', onBeforeInput, true)
+          window.removeEventListener('blur', onBlur, true)
+          cancelWaiter()
+          clearPress()
+          if (composer === inputActions) composer = null
+        }
+      }, [inputActions])
+      return h('span', { 'data-dsh-voice-space': '', style: { display: 'none' } })
+    }
+
+    return {
+      inject: ['slots'],
+      apply(ctx) {
+        diag({ stage: 'client-apply' })
+        ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+          name: 'conversation.input.left',
+          id: 'dsh-voice-space',
+          order: 90,
+          inject: () => ({}),
+        }, (props) => h(HotkeyBridge, { inputActions: props.inputActions })))
+      },
+    }
+  },
+})
