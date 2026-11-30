@@ -1,36 +1,35 @@
 # dsh-voice-space
 
-[![DSH Market](./assets/badge-listed-en.svg)](https://dsh.market/)
+[![DSH Market](./assets/badge-listed-zh.svg)](https://dsh.market/)
 
-Space-to-talk for the DeepSeek Harness composer — the same gesture Doubao uses.
+在 DeepSeek Harness 的会话输入框里**按住空格说话，松开自动停止并把文字写进草稿**——和豆包同一种手感。短按空格仍然是普通空格，打字完全不受影响。
 
-Hold the space bar in the chat input, talk, let go: the take stops, gets transcribed, and the text lands in your draft. A short tap is still an ordinary space, so typing is unaffected.
+## 你可能在搜
 
-## What it does
+按住说话 · 空格键语音 · 语音输入快捷键 · 语音转文字 · 听写 · push-to-talk · hold to talk · 豆包同款语音 · 键盘语音输入 · 说话代替打字 · ASR / 语音识别 · SenseVoice 中文识别 · DSH 语音插件 · DeepSeek Harness 语音输入
 
-- **Hold space ≥ 260 ms** — starts the microphone immediately; releasing the key stops the take and inserts the transcript into the current draft.
-- **Tap space** — a normal space, exactly as before.
-- **Space while an IME is composing** — left entirely to the IME, never intercepted.
+## 它做什么
 
-The plugin does not record or transcribe anything itself. It maps the space bar onto the microphone and stop buttons that the official voice-input bundle already renders, so microphone selection, language, model preparation state and error messages all stay with the official implementation.
+![按住空格说话的三个状态](./assets/demo.svg)
 
-## Requirements
+- **按住空格 ≥ 260ms**：立刻开始录音，说完松开，自动停止并识别，文字落在光标处。
+- **短按空格**：普通空格，和以前一模一样。
+- **输入法选词时按空格**：完全交给输入法，不抢键。
+- 长按期间系统的自动重复会被吞掉，草稿里不会堆出一串空格。
 
-- DeepSeek Harness with the official voice-input bundle enabled:
-  `@deepseek-ai/dsh-experimental-voice-input-bundle` (experimental voice input, plus a speech-to-text provider such as the local SenseVoice one).
-- The speech model must be downloaded and prepared once in **Settings → Voice input**, the same as when using the microphone by hand.
+本插件**不录音、不识别**，只是把空格键映射到官方语音输入 Bundle 已经画好的麦克风按钮与停止按钮。所以麦克风设备、识别语言、模型准备状态、失败提示，全部沿用官方实现——官方那边能用的配置，这里一样生效。
 
-## Install
+## 安装
 
-From the market panel: search `dsh-voice-space` and install, then restart DeepSeek Harness.
+**市场面板**：搜 `dsh-voice-space` 安装，重启应用。
 
-Manual install (profile layer):
+**手动（profile 层）**：
 
 ```bash
 git clone https://github.com/mbcc5732/dsh-voice-space
 ```
 
-Add to `~/.dsh/profiles/desktop/package.json`:
+在 `~/.dsh/profiles/desktop/package.json` 中加依赖与 bundle：
 
 ```json
 {
@@ -45,24 +44,97 @@ Add to `~/.dsh/profiles/desktop/package.json`:
 }
 ```
 
+在 profile 目录执行 `pnpm install`，重启。**真正让它加载的是 bundle 注册**，只加依赖不够。
+
+## 前提
+
+官方语音输入 Bundle（`@deepseek-ai/dsh-experimental-voice-input-bundle`）已启用，识别模型已在设置里下载并准备完成——平时能用麦克风按钮说话，这个插件就一定能用。
+
+## 调参
+
+| 参数 | 默认 | 作用 |
+| --- | --- | --- |
+| `HOLD_MS` | `260` | 按多久算"长按"。打字偶尔误触发就调大，想更灵敏就调小。 |
+| `STOP_WAIT_MS` | `6000` | 松手后等录音就绪的上限，首次授权麦克风时会慢。 |
+
+都在 `client.js` 顶部。按钮靠界面语言文案定位（`开始录音` / `听写` / `Start recording` / `Dictate`，`停止并识别` / `Stop and transcribe`），换别的界面语言需要补 `START_LABELS` / `STOP_LABELS`，否则空格不会被拦截。
+
+## 常见问题
+
+**按住空格不录音？** 先确认输入框有焦点、光标在会话框里，且官方语音输入 Bundle 的模型是"已准备"状态；再看 `HOLD_MS` 是否被改得过大。
+
+**长按空格时鼠标指针一闪一闪？** 那是 Windows 自带的「在我键入时隐藏指针」——持续按键约一秒后系统会藏起指针。关掉它：设置 → 蓝牙和其他设备 → 鼠标 → 其他鼠标选项 → 指针选项。
+
+**音频会被上传吗？** 本插件只负责按键，不接触音频。识别由官方语音 provider 完成：选本地 SenseVoice 时全程在本机，选云端 provider 时音频发给该服务，与本插件无关。
+
+**支持 macOS / Linux 吗？** 逻辑是 DOM 层的，不依赖 Windows；已在 Windows 上实测，其他平台没测过，用起来当"可以试"。
+
+**为什么是插件而不是改安装包？** 改 `app.asar` 每次升级都会被覆盖。插件在 profile 层，升级不受影响；卸载就是从 `package.json` 去掉那两处再 `pnpm install`。
+
+<details>
+<summary>English</summary>
+
+# dsh-voice-space
+
+Space-to-talk for the DeepSeek Harness composer — the same gesture Doubao uses. Hold the space bar in the chat input, talk, let go: the take stops, gets transcribed, and the text lands in your draft. A short tap is still an ordinary space.
+
+Keywords: hold to talk, push-to-talk, spacebar voice input, voice typing, dictation, speech to text, hotkey, SenseVoice, DSH voice plugin, DeepSeek Harness.
+
+## What it does
+
+- **Hold space ≥ 260 ms** — starts the microphone immediately; releasing stops the take and inserts the transcript at the caret.
+- **Tap space** — a normal space, exactly as before.
+- **Space while an IME is composing** — left to the IME, never intercepted.
+- Auto-repeat while holding is swallowed, so no runs of spaces appear in the draft.
+
+The plugin does not record or transcribe anything itself. It maps the space bar onto the microphone and stop buttons the official voice-input bundle already renders, so microphone selection, language, model preparation state and error messages stay with the official implementation.
+
+## Install
+
+From the market panel: search `dsh-voice-space`, install, restart DeepSeek Harness.
+
+Manual (profile layer):
+
+```bash
+git clone https://github.com/mbcc5732/dsh-voice-space
+```
+
+```json
+{
+  "dependencies": { "@local/dsh-voice-space": "link:C:/path/to/dsh-voice-space" },
+  "dsh": { "profile": { "bundles": ["@local/dsh-voice-space"] } }
+}
+```
+
 Then `pnpm install` inside the profile directory and restart the app. The bundle registration is what makes it load; the dependency alone is not enough.
+
+## Requirements
+
+DeepSeek Harness with `@deepseek-ai/dsh-experimental-voice-input-bundle` enabled and its speech model downloaded and prepared once in Settings → Voice input.
 
 ## Tuning
 
 | Knob | Default | Meaning |
 | --- | --- | --- |
-| `HOLD_MS` | `260` | How long space must be held before a press becomes a take. Raise it if fast typing sometimes triggers recording; lower it for a snappier feel. |
-| `STOP_WAIT_MS` | `6000` | How long to wait for the stop button after the key is released (first run can be slow while the microphone permission prompt settles). |
+| `HOLD_MS` | `260` | How long space must be held before a press becomes a take. |
+| `STOP_WAIT_MS` | `6000` | How long to wait for the stop button after release. |
 
-Both live at the top of `client.js`.
+Both live at the top of `client.js`. Buttons are located by localized `aria-label`; other UI languages need matching strings in `START_LABELS` / `STOP_LABELS`.
 
-Buttons are located by their localized `aria-label` (`开始录音` / `听写` / `Start recording` / `Dictate` and `停止并识别` / `Stop and transcribe`). If you run the app in another language, add the matching strings to `START_LABELS` / `STOP_LABELS` — otherwise the space bar is deliberately left alone.
+## FAQ
 
-## Notes
-
-- **Flickering mouse pointer while holding space** — that is Windows' own "Hide pointer while typing" option (it hides the cursor after roughly a second of continuous key presses), not this plugin. Turn it off in Settings → Bluetooth & other devices → Mouse → Additional mouse options → Pointer options.
-- The plugin never touches `app.asar`, so app updates cannot overwrite it. Uninstall by removing the dependency and the bundle name from the profile `package.json`, then `pnpm install`.
+- **Holding space does nothing** — check focus is in the composer and the official model shows as prepared.
+- **Flickering pointer while holding space** — that is Windows' "Hide pointer while typing" (Settings → Bluetooth & other devices → Mouse → Additional mouse options → Pointer options), not this plugin.
+- **Is audio uploaded?** This plugin never touches audio. Transcription is done by the official provider: local SenseVoice stays on the machine, a cloud provider sends audio to that service.
+- **macOS / Linux?** The logic is plain DOM and platform-agnostic; tested on Windows only.
+- **Why a plugin instead of patching `app.asar`?** A patch is overwritten on every update. This lives in the profile layer; uninstall by removing the dependency and bundle name, then `pnpm install`.
 
 ## License
 
 MIT
+
+</details>
+
+## License
+
+MIT © 2026 34394
