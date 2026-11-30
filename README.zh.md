@@ -1,5 +1,7 @@
 # dsh-voice-space
 
+[![DSH Market](https://raw.githubusercontent.com/2BingLing/dsh-market/master/assets/readme/badge-listed-zh.svg)](https://dsh.market/)
+
 给 DeepSeek Harness 的会话输入框加上「空格键说话」，交互对齐豆包：
 
 - **按住空格 ≥ 260ms**：直接开始录音，说话，**松开空格自动停止**并识别，文字写进当前草稿。

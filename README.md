@@ -1,5 +1,7 @@
 # dsh-voice-space
 
+[![DSH Market](https://raw.githubusercontent.com/2BingLing/dsh-market/master/assets/readme/badge-listed-en.svg)](https://dsh.market/)
+
 Space-to-talk for the DeepSeek Harness composer — the same gesture Doubao uses.
 
 Hold the space bar in the chat input, talk, let go: the take stops, gets transcribed, and the text lands in your draft. A short tap is still an ordinary space, so typing is unaffected.
