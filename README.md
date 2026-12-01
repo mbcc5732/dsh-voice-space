@@ -19,6 +19,7 @@
 - **输入法选词时按空格**：完全交给输入法，不抢键。
 - 长按期间系统的自动重复会被吞掉，草稿里不会堆出一串空格。
 - **说话中按 Esc**：取消这一次录音，不插入、不发出去；刚触发就松手（录音不足 400ms）也会自动取消，不会去识别一段空音频。
+- **麦克风图标染成品牌蓝**：一眼就能认出哪个按钮是“按住空格说话”，按钮重渲染或切换会话后自动补上。
 
 本插件**不录音、不识别**，只是把空格键映射到官方语音输入 Bundle 已经画好的麦克风按钮与停止按钮。所以麦克风设备、识别语言、模型准备状态、失败提示，全部沿用官方实现——官方那边能用的配置，这里一样生效。
 
@@ -97,6 +98,7 @@ Keywords: hold to talk, push-to-talk, spacebar voice input, voice typing, dictat
 - **Space while an IME is composing** — left to the IME, never intercepted.
 - Auto-repeat while holding is swallowed, so no runs of spaces appear in the draft.
 - **Escape while talking** — cancels the take. A take shorter than 400 ms is cancelled too, instead of paying for a transcript of silence.
+- **Blue microphone** — the trigger is tinted with the brand blue so the space-to-talk button is obvious at a glance; the tint is re-applied after re-renders.
 
 The plugin does not record or transcribe anything itself. It maps the space bar onto the microphone and stop buttons the official voice-input bundle already renders, so microphone selection, language, model preparation state and error messages stay with the official implementation.
 
