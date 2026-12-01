@@ -49,6 +49,11 @@ window.__ModuleLoader__.load({
     const MIC_ATTR = 'data-dsh-voice-space-mic'
     let micObserver = null
     let micTimer = null
+    // Hover hint: the trigger's own title attribute shows up after a system delay
+    // and looks like an OS bubble, so draw a small themed tooltip instead.
+    const TIP_ATTR = `${MIC_ATTR}-tip`
+    let tipEl = null
+    let tipButton = null
 
     function diag(payload) {
       if (!DEBUG) return
@@ -84,7 +89,12 @@ window.__ModuleLoader__.load({
 
     function writeSig(key, value) {
       if (!value) return
-      try { window.localStorage.setItem(key, value) } catch { /* private mode */ }
+      try {
+        // Hover lookups hit this path too; skip the write when nothing changed so
+        // a mouse move never touches the disk.
+        if (window.localStorage.getItem(key) === value) return
+        window.localStorage.setItem(key, value)
+      } catch { /* private mode */ }
     }
 
     function findButton(labels, sigKey) {
@@ -118,7 +128,17 @@ window.__ModuleLoader__.load({
         [${MIC_ATTR}] svg path, [${MIC_ATTR}] svg line, [${MIC_ATTR}] svg circle,
         [${MIC_ATTR}] svg polyline, [${MIC_ATTR}] svg rect, [${MIC_ATTR}] svg g {
           stroke: ${MIC_TINT} !important;
-        }`
+        }
+        [${TIP_ATTR}] {
+          position: fixed; z-index: 2147483000; pointer-events: none;
+          padding: 5px 9px; border-radius: 8px; white-space: nowrap;
+          font: 500 12px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+          color: #fff; background: rgba(24, 28, 38, .94);
+          box-shadow: 0 6px 20px rgba(0, 0, 0, .18);
+          transform: translate(-50%, -100%);
+          opacity: 0; transition: opacity .12s ease;
+        }
+        [${TIP_ATTR}][data-show] { opacity: 1; }`
       document.head.appendChild(style)
     }
 
@@ -126,11 +146,72 @@ window.__ModuleLoader__.load({
     function ensureMicTint() {
       const button = startButton()
       if (button !== null && !button.hasAttribute(MIC_ATTR)) button.setAttribute(MIC_ATTR, '')
+      // A tooltip anchored to a button that just got unmounted would stay on
+      // screen forever, since no mouse event fires to close it.
+      if (tipButton !== null && !tipButton.isConnected) hideTip()
+    }
+
+    function ensureTipEl() {
+      if (tipEl !== null && tipEl.isConnected) return tipEl
+      tipEl = document.createElement('div')
+      tipEl.setAttribute(TIP_ATTR, '')
+      tipEl.setAttribute('role', 'tooltip')
+      document.body.appendChild(tipEl)
+      return tipEl
+    }
+
+    /** What a given button does, in the words the hint should use. */
+    function tipText(button) {
+      if (button === startButton()) return '按住空格开始说话 · 松开自动识别'
+      if (button === stopButton()) return '结束录音并识别'
+      if (button === cancelButton()) return '取消这次录音，不插入文字'
+      return null
+    }
+
+    function showTip(button, text) {
+      const el = ensureTipEl()
+      el.textContent = text
+      const rect = button.getBoundingClientRect()
+      const half = (el.offsetWidth || 80) / 2
+      const x = Math.min(Math.max(rect.left + rect.width / 2, half + 8), window.innerWidth - half - 8)
+      el.style.left = `${Math.round(x)}px`
+      el.style.top = `${Math.round(rect.top - 10)}px`
+      el.setAttribute('data-show', '')
+      tipButton = button
+    }
+
+    function hideTip() {
+      tipButton = null
+      if (tipEl !== null) tipEl.removeAttribute('data-show')
+    }
+
+    function onTipOver(event) {
+      const target = event.target instanceof Element ? event.target : null
+      if (target === null) return
+      const tagged = target.closest(`[${MIC_ATTR}]`)
+      let button = tagged
+      if (button === null) {
+        for (const candidate of [stopButton(), cancelButton()]) {
+          if (candidate !== null && candidate.contains(target)) { button = candidate; break }
+        }
+      }
+      if (button === null || button === tipButton) return
+      const text = tipText(button)
+      if (text !== null) showTip(button, text)
+    }
+
+    function onTipOut(event) {
+      if (tipButton === null) return
+      const to = event.relatedTarget instanceof Element ? event.relatedTarget : null
+      if (to !== null && tipButton.contains(to)) return
+      hideTip()
     }
 
     function watchMic() {
       injectMicStyle()
       ensureMicTint()
+      document.addEventListener('mouseover', onTipOver, true)
+      document.addEventListener('mouseout', onTipOut, true)
       if (micObserver !== null) return
       micObserver = new MutationObserver(() => {
         if (micTimer !== null) return
@@ -140,6 +221,9 @@ window.__ModuleLoader__.load({
     }
 
     function unwatchMic() {
+      document.removeEventListener('mouseover', onTipOver, true)
+      document.removeEventListener('mouseout', onTipOut, true)
+      hideTip()
       if (micObserver !== null) { micObserver.disconnect(); micObserver = null }
       if (micTimer !== null) { clearTimeout(micTimer); micTimer = null }
     }
