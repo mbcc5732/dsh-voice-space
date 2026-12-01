@@ -71,6 +71,8 @@ git clone https://github.com/mbcc5732/dsh-voice-space
 
 **支持 macOS / Linux 吗？** 逻辑是 DOM 层的，不依赖 Windows；已在 Windows 上实测，其他平台没测过，用起来当"可以试"。
 
+**换了界面语言还能用吗？** 能。首次成功找到麦克风按钮时会把图标形状记下来，之后即使按钮文案变了，也按图标去匹配，而不是猜位置——所以不会误点到旁边的发送键。
+
 **为什么是插件而不是改安装包？** 改 `app.asar` 每次升级都会被覆盖。插件在 profile 层，升级不受影响；卸载就是从 `package.json` 去掉那两处再 `pnpm install`。
 
 **版本要求？** 插件随 DSH `0.2.2-rc.5` 实测（官方语音输入 Bundle 从这一代起可用），`package.json` 里已声明 `engines.dsh`。
@@ -135,6 +137,7 @@ Both live at the top of `client.js`. Buttons are located by localized `aria-labe
 - **Flickering pointer while holding space** — that is Windows' "Hide pointer while typing" (Settings → Bluetooth & other devices → Mouse → Additional mouse options → Pointer options), not this plugin.
 - **Is audio uploaded?** This plugin never touches audio. Transcription is done by the official provider: local SenseVoice stays on the machine, a cloud provider sends audio to that service.
 - **macOS / Linux?** The logic is plain DOM and platform-agnostic; tested on Windows only.
+- **Other UI languages?** The first lookup fingerprints the button icon, so the space bar keeps working even when the aria-label changes — and it can never hit the send button instead.
 - **Why a plugin instead of patching `app.asar`?** A patch is overwritten on every update. This lives in the profile layer; uninstall by removing the dependency and bundle name, then `pnpm install`.
 
 ## License

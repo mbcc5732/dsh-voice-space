@@ -27,6 +27,15 @@ window.__ModuleLoader__.load({
     const START_LABELS = ['开始录音', '听写', 'Start recording', 'Dictate']
     const STOP_LABELS = ['停止并识别', 'Stop and transcribe']
     const CANCEL_LABELS = ['取消', 'Cancel']
+    // Locale labels break whenever the UI language changes. The first successful
+    // lookup also fingerprints the button's SVG, so later sessions can find the
+    // same icon without the label — and can never pick a different button, which
+    // a positional guess would risk (the send key sits right next to it).
+    const SIG_KEY = {
+      start: 'dsh-voice-space:sig-start',
+      stop: 'dsh-voice-space:sig-stop',
+      cancel: 'dsh-voice-space:sig-cancel',
+    }
 
     let composer = null
     let pressing = false
@@ -53,17 +62,45 @@ window.__ModuleLoader__.load({
       return `${tag}.${cls}`
     }
 
-    function labelButton(labels) {
+    /** Stable shape of a button's icon, used instead of its localized label. */
+    function iconSignature(button) {
+      const svg = button.querySelector('svg')
+      if (!svg) return ''
+      const shapes = Array.from(svg.querySelectorAll('path,line,polyline'))
+        .map((node) => node.getAttribute('d') || node.getAttribute('points') || '')
+        .join('|')
+      return (shapes || svg.outerHTML || '').replace(/\s+/g, '').slice(0, 300)
+    }
+
+    function readSig(key) {
+      try { return window.localStorage.getItem(key) || '' } catch { return '' }
+    }
+
+    function writeSig(key, value) {
+      if (!value) return
+      try { window.localStorage.setItem(key, value) } catch { /* private mode */ }
+    }
+
+    function findButton(labels, sigKey) {
       for (const label of labels) {
         const element = document.querySelector(`button[aria-label="${label}"]`)
-        if (element && (element.offsetWidth || element.offsetHeight)) return element
+        if (element && (element.offsetWidth || element.offsetHeight)) {
+          writeSig(sigKey, iconSignature(element))
+          return element
+        }
+      }
+      const signature = readSig(sigKey)
+      if (!signature) return null
+      for (const element of document.querySelectorAll('button')) {
+        if (!(element.offsetWidth || element.offsetHeight)) continue
+        if (iconSignature(element) === signature) return element
       }
       return null
     }
 
-    const startButton = () => labelButton(START_LABELS)
-    const stopButton = () => labelButton(STOP_LABELS)
-    const cancelButton = () => labelButton(CANCEL_LABELS)
+    const startButton = () => findButton(START_LABELS, SIG_KEY.start)
+    const stopButton = () => findButton(STOP_LABELS, SIG_KEY.stop)
+    const cancelButton = () => findButton(CANCEL_LABELS, SIG_KEY.cancel)
     // The official plugin replaces the trigger with the capture row while a take
     // is open; its presence is what tells us the take actually started.
     const captureRow = () => document.querySelector('[data-voice-activity]')
