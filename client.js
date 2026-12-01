@@ -54,6 +54,10 @@ window.__ModuleLoader__.load({
     const TIP_ATTR = `${MIC_ATTR}-tip`
     let tipEl = null
     let tipButton = null
+    // The official trigger sits inside the primitives' Tooltip, so hovering it
+    // raises a second bubble ("听写"). While our hint is up, that bubble is
+    // suppressed; everything else keeps its tooltips.
+    let tipSuppressor = null
 
     function diag(payload) {
       if (!DEBUG) return
@@ -178,11 +182,41 @@ window.__ModuleLoader__.load({
       el.style.top = `${Math.round(rect.top - 10)}px`
       el.setAttribute('data-show', '')
       tipButton = button
+      suppressOfficialTips()
     }
 
     function hideTip() {
       tipButton = null
       if (tipEl !== null) tipEl.removeAttribute('data-show')
+      restoreOfficialTips()
+    }
+
+    /** While our hint is visible, keep the official bubble out of the way. */
+    function hideOfficialTips() {
+      for (const el of document.querySelectorAll('[role="tooltip"], [data-radix-popper-content-wrapper]')) {
+        // Our own hint carries the same role; never hide it.
+        if (el.hasAttribute(TIP_ATTR)) continue
+        if (el.hasAttribute('data-vs-hidden')) continue
+        el.setAttribute('data-vs-hidden', '')
+        el.style.setProperty('display', 'none', 'important')
+      }
+    }
+
+    function suppressOfficialTips() {
+      hideOfficialTips()
+      if (tipSuppressor !== null) return
+      // The portal mounts its bubble a beat after the pointer arrives, so keep
+      // watching while the hint stays up.
+      tipSuppressor = new MutationObserver(hideOfficialTips)
+      tipSuppressor.observe(document.body, { childList: true, subtree: true })
+    }
+
+    function restoreOfficialTips() {
+      if (tipSuppressor !== null) { tipSuppressor.disconnect(); tipSuppressor = null }
+      for (const el of document.querySelectorAll('[data-vs-hidden]')) {
+        el.removeAttribute('data-vs-hidden')
+        el.style.removeProperty('display')
+      }
     }
 
     function onTipOver(event) {
