@@ -16,6 +16,7 @@
 - **短按空格**：普通空格，和以前一模一样。
 - **输入法选词时按空格**：完全交给输入法，不抢键。
 - 长按期间系统的自动重复会被吞掉，草稿里不会堆出一串空格。
+- **说话中按 Esc**：取消这一次录音，不插入、不发出去；刚触发就松手（录音不足 400ms）也会自动取消，不会去识别一段空音频。
 
 本插件**不录音、不识别**，只是把空格键映射到官方语音输入 Bundle 已经画好的麦克风按钮与停止按钮。所以麦克风设备、识别语言、模型准备状态、失败提示，全部沿用官方实现——官方那边能用的配置，这里一样生效。
 
@@ -55,6 +56,7 @@ git clone https://github.com/mbcc5732/dsh-voice-space
 | 参数 | 默认 | 作用 |
 | --- | --- | --- |
 | `HOLD_MS` | `260` | 按多久算"长按"。打字偶尔误触发就调大，想更灵敏就调小。 |
+| `MIN_TAKE_MS` | `400` | 录音短于这个时长直接取消，避免识别空音频。 |
 | `STOP_WAIT_MS` | `6000` | 松手后等录音就绪的上限，首次授权麦克风时会慢。 |
 
 都在 `client.js` 顶部。按钮靠界面语言文案定位（`开始录音` / `听写` / `Start recording` / `Dictate`，`停止并识别` / `Stop and transcribe`），换别的界面语言需要补 `START_LABELS` / `STOP_LABELS`，否则空格不会被拦截。
@@ -71,6 +73,10 @@ git clone https://github.com/mbcc5732/dsh-voice-space
 
 **为什么是插件而不是改安装包？** 改 `app.asar` 每次升级都会被覆盖。插件在 profile 层，升级不受影响；卸载就是从 `package.json` 去掉那两处再 `pnpm install`。
 
+**版本要求？** 插件随 DSH `0.2.2-rc.5` 实测（官方语音输入 Bundle 从这一代起可用），`package.json` 里已声明 `engines.dsh`。
+
+**怎么排查"按了没反应"？** 诊断日志默认关闭。在应用控制台执行 `localStorage.setItem('dsh-voice-space:debug', '1')` 后重启，日志会写到系统临时目录的 `dsh-voice-space.log`，能看到每一次判定的原因（焦点不在输入框 / 没找到麦克风按钮 / 长按触发 / 取消）；排查完执行 `localStorage.removeItem('dsh-voice-space:debug')` 关掉。
+
 <details>
 <summary>English</summary>
 
@@ -86,6 +92,7 @@ Keywords: hold to talk, push-to-talk, spacebar voice input, voice typing, dictat
 - **Tap space** — a normal space, exactly as before.
 - **Space while an IME is composing** — left to the IME, never intercepted.
 - Auto-repeat while holding is swallowed, so no runs of spaces appear in the draft.
+- **Escape while talking** — cancels the take. A take shorter than 400 ms is cancelled too, instead of paying for a transcript of silence.
 
 The plugin does not record or transcribe anything itself. It maps the space bar onto the microphone and stop buttons the official voice-input bundle already renders, so microphone selection, language, model preparation state and error messages stay with the official implementation.
 
@@ -117,6 +124,7 @@ DeepSeek Harness with `@deepseek-ai/dsh-experimental-voice-input-bundle` enabled
 | Knob | Default | Meaning |
 | --- | --- | --- |
 | `HOLD_MS` | `260` | How long space must be held before a press becomes a take. |
+| `MIN_TAKE_MS` | `400` | Takes shorter than this are cancelled instead of transcribed. |
 | `STOP_WAIT_MS` | `6000` | How long to wait for the stop button after release. |
 
 Both live at the top of `client.js`. Buttons are located by localized `aria-label`; other UI languages need matching strings in `START_LABELS` / `STOP_LABELS`.

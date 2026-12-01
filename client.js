@@ -7,17 +7,26 @@ window.__ModuleLoader__.load({
     // Hold the space bar this long and the press becomes a voice take; a
     // shorter press is still a plain space. 260ms keeps fast typing intact.
     const HOLD_MS = 260
+    // A take shorter than this carries no usable speech: cancel the recording
+    // instead of paying for a transcript that comes back empty.
+    const MIN_TAKE_MS = 400
     // After the key is released, give the recorder up to this long to reach the
     // "recording" state before giving up (microphone permission is the usual
     // source of the delay on a first take).
     const STOP_WAIT_MS = 6000
     const LOG_ROUTE = '/api/dsh-voice-space/log'
+    // Diagnostics are off by default so a normal session writes nothing to disk.
+    // Enable per machine: localStorage.setItem('dsh-voice-space:debug', '1').
+    const DEBUG = (() => {
+      try { return window.localStorage.getItem('dsh-voice-space:debug') === '1' } catch { return false }
+    })()
 
-    // The official voice plugin labels its two buttons through locale strings.
+    // The official voice plugin labels its buttons through locale strings.
     // Matching labels is the only stable handle: the CSS classes are hashed per
     // build, and the trigger has no data attribute of its own.
     const START_LABELS = ['开始录音', '听写', 'Start recording', 'Dictate']
     const STOP_LABELS = ['停止并识别', 'Stop and transcribe']
+    const CANCEL_LABELS = ['取消', 'Cancel']
 
     let composer = null
     let pressing = false
@@ -27,6 +36,7 @@ window.__ModuleLoader__.load({
     let waiter = null
 
     function diag(payload) {
+      if (!DEBUG) return
       try {
         fetch(LOG_ROUTE, {
           method: 'POST',
@@ -53,6 +63,7 @@ window.__ModuleLoader__.load({
 
     const startButton = () => labelButton(START_LABELS)
     const stopButton = () => labelButton(STOP_LABELS)
+    const cancelButton = () => labelButton(CANCEL_LABELS)
     // The official plugin replaces the trigger with the capture row while a take
     // is open; its presence is what tells us the take actually started.
     const captureRow = () => document.querySelector('[data-voice-activity]')
@@ -123,7 +134,25 @@ window.__ModuleLoader__.load({
       if (holdTimer !== null) { clearTimeout(holdTimer); holdTimer = null }
     }
 
+    /** Abandon an open take: click the official cancel button, or stop if absent. */
+    function abandonTake(why) {
+      cancelWaiter()
+      const cancel = cancelButton()
+      diag({ stage: 'take-cancelled', why, hasCancel: cancel !== null })
+      if (cancel) { cancel.click(); return }
+      waitThenStop()
+    }
+
     function onKeyDown(event) {
+      // Escape drops the take in progress, mirroring the official cancel button.
+      if (event.key === 'Escape' || event.key === 'Esc') {
+        if (captureRow() === null) return
+        event.preventDefault()
+        event.stopPropagation()
+        clearPress()
+        abandonTake('escape')
+        return
+      }
       if (event.code !== 'Space' && event.key !== ' ') return
       if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
       // A Chinese IME selects candidates with the space bar; never take that
@@ -183,7 +212,10 @@ window.__ModuleLoader__.load({
         if (held < HOLD_MS) { diag({ stage: 'short-press-space', held }); insertSpace() }
         return
       }
-      diag({ stage: 'keyup-stop', held, row: captureRow() !== null })
+      const recorded = held - HOLD_MS
+      diag({ stage: 'keyup-stop', held, recorded, row: captureRow() !== null })
+      // Released almost immediately after the take began: nothing to transcribe.
+      if (recorded < MIN_TAKE_MS) { abandonTake('too-short'); return }
       waitThenStop()
     }
 
