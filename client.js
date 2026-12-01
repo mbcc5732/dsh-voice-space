@@ -43,6 +43,12 @@ window.__ModuleLoader__.load({
     let recordingTake = false
     let holdTimer = null
     let waiter = null
+    // The trigger is a themed icon; tinting it blue makes the space-to-talk
+    // affordance visible at a glance instead of one grey glyph among many.
+    const MIC_TINT = '#2f66ff'
+    const MIC_ATTR = 'data-dsh-voice-space-mic'
+    let micObserver = null
+    let micTimer = null
 
     function diag(payload) {
       if (!DEBUG) return
@@ -101,6 +107,42 @@ window.__ModuleLoader__.load({
     const startButton = () => findButton(START_LABELS, SIG_KEY.start)
     const stopButton = () => findButton(STOP_LABELS, SIG_KEY.stop)
     const cancelButton = () => findButton(CANCEL_LABELS, SIG_KEY.cancel)
+
+    /** One stylesheet, injected once; strokes win over the theme's own colour. */
+    function injectMicStyle() {
+      if (document.querySelector(`style[${MIC_ATTR}-style]`) !== null) return
+      const style = document.createElement('style')
+      style.setAttribute(`${MIC_ATTR}-style`, '')
+      style.textContent = `
+        [${MIC_ATTR}] svg { color: ${MIC_TINT} !important; }
+        [${MIC_ATTR}] svg path, [${MIC_ATTR}] svg line, [${MIC_ATTR}] svg circle,
+        [${MIC_ATTR}] svg polyline, [${MIC_ATTR}] svg rect, [${MIC_ATTR}] svg g {
+          stroke: ${MIC_TINT} !important;
+        }`
+      document.head.appendChild(style)
+    }
+
+    /** Mark the trigger so the stylesheet can reach it; re-run after re-renders. */
+    function ensureMicTint() {
+      const button = startButton()
+      if (button !== null && !button.hasAttribute(MIC_ATTR)) button.setAttribute(MIC_ATTR, '')
+    }
+
+    function watchMic() {
+      injectMicStyle()
+      ensureMicTint()
+      if (micObserver !== null) return
+      micObserver = new MutationObserver(() => {
+        if (micTimer !== null) return
+        micTimer = setTimeout(() => { micTimer = null; ensureMicTint() }, 250)
+      })
+      micObserver.observe(document.body, { childList: true, subtree: true })
+    }
+
+    function unwatchMic() {
+      if (micObserver !== null) { micObserver.disconnect(); micObserver = null }
+      if (micTimer !== null) { clearTimeout(micTimer); micTimer = null }
+    }
     // The official plugin replaces the trigger with the capture row while a take
     // is open; its presence is what tells us the take actually started.
     const captureRow = () => document.querySelector('[data-voice-activity]')
@@ -279,12 +321,14 @@ window.__ModuleLoader__.load({
         window.addEventListener('keyup', onKeyUp, true)
         window.addEventListener('beforeinput', onBeforeInput, true)
         window.addEventListener('blur', onBlur, true)
+        watchMic()
         diag({ stage: 'mounted', actions: Object.keys(inputActions).slice(0, 8) })
         return () => {
           window.removeEventListener('keydown', onKeyDown, true)
           window.removeEventListener('keyup', onKeyUp, true)
           window.removeEventListener('beforeinput', onBeforeInput, true)
           window.removeEventListener('blur', onBlur, true)
+          unwatchMic()
           cancelWaiter()
           clearPress()
           if (composer === inputActions) composer = null

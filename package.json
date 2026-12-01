@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-voice-space",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "type": "module",
   "description": "按住空格说话的语音输入插件：在 DSH 会话输入框里按住空格开始录音、松开自动停止并识别写入草稿，短按空格仍是普通空格（豆包同款按住说话，复用官方语音输入 Bundle）。",
   "keywords": [
@@ -64,4 +64,5 @@
     }
   }
 }
+
 
