@@ -219,6 +219,19 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /**
+     * The primitives' Tooltip decides to open from the pointer entering the
+     * button, and its portal paints a frame later. Hiding it after it mounts
+     * always leaves a flicker when the pointer moves. Stopping the pointer event
+     * on the way down means it never opens in the first place; hiding what is
+     * already on screen stays as a belt for bubbles that mounted earlier.
+     */
+    function blockPointer(event) {
+      const target = event.target instanceof Element ? event.target : null
+      if (target === null || target.closest(`[${MIC_ATTR}]`) === null) return
+      event.stopPropagation()
+    }
+
     function onTipOver(event) {
       const target = event.target instanceof Element ? event.target : null
       if (target === null) return
@@ -246,6 +259,7 @@ window.__ModuleLoader__.load({
       ensureMicTint()
       document.addEventListener('mouseover', onTipOver, true)
       document.addEventListener('mouseout', onTipOut, true)
+      document.addEventListener('pointerover', blockPointer, true)
       if (micObserver !== null) return
       micObserver = new MutationObserver(() => {
         if (micTimer !== null) return
@@ -257,6 +271,7 @@ window.__ModuleLoader__.load({
     function unwatchMic() {
       document.removeEventListener('mouseover', onTipOver, true)
       document.removeEventListener('mouseout', onTipOut, true)
+      document.removeEventListener('pointerover', blockPointer, true)
       hideTip()
       if (micObserver !== null) { micObserver.disconnect(); micObserver = null }
       if (micTimer !== null) { clearTimeout(micTimer); micTimer = null }
