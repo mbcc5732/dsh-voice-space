@@ -122,6 +122,179 @@ window.__ModuleLoader__.load({
     const stopButton = () => findButton(STOP_LABELS, SIG_KEY.stop)
     const cancelButton = () => findButton(CANCEL_LABELS, SIG_KEY.cancel)
 
+    // Icon choice. The trigger's own glyph is kept as "official" so the picker
+    // always has a way back; everything else swaps the SVG's contents only, so
+    // the button keeps its size, handlers and aria-label.
+    const ICON_KEY = 'dsh-voice-space:icon'
+    const ICON_ATTR = `${MIC_ATTR}-icon`
+    const PANEL_ATTR = `${MIC_ATTR}-panel`
+    const ICON_CHOICES = [
+      { key: 'official', label: '官方默认', inner: null },
+      {
+        key: 'wave',
+        label: '声波',
+        inner: '<line x1="4" y1="10" x2="4" y2="14"/><line x1="8" y1="7" x2="8" y2="17"/>'
+          + '<line x1="12" y1="4" x2="12" y2="20"/><line x1="16" y1="7" x2="16" y2="17"/>'
+          + '<line x1="20" y1="10" x2="20" y2="14"/>',
+      },
+      {
+        key: 'bubble',
+        label: '对话气泡',
+        inner: '<path d="M20 4H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3v4l5-4h8a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1z"/>'
+          + '<line x1="8" y1="9" x2="8" y2="12"/><line x1="12" y1="7" x2="12" y2="14"/>'
+          + '<line x1="16" y1="9" x2="16" y2="12"/>',
+      },
+      {
+        key: 'sound',
+        label: '扩音',
+        inner: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>'
+          + '<path d="M18.5 5.5a9 9 0 0 1 0 13"/>',
+      },
+      {
+        key: 'dot',
+        label: '录音红点',
+        inner: '<circle cx="12" cy="12" r="6" fill="currentColor"/>',
+      },
+      {
+        key: 'spark',
+        label: '星芒',
+        inner: '<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>',
+      },
+    ]
+    let officialIconHtml = null
+    let iconPanel = null
+
+    function readIconKey() {
+      try { return window.localStorage.getItem(ICON_KEY) || 'official' } catch { return 'official' }
+    }
+
+    function writeIconKey(key) {
+      try { window.localStorage.setItem(ICON_KEY, key) } catch { /* private mode */ }
+    }
+
+    function paintIcon(button, key) {
+      const svg = button.querySelector('svg')
+      if (!svg) return
+      const choice = ICON_CHOICES.find((item) => item.key === key) || ICON_CHOICES[0]
+      if (choice.inner === null) {
+        if (officialIconHtml !== null && svg.innerHTML !== officialIconHtml) svg.innerHTML = officialIconHtml
+        button.removeAttribute(ICON_ATTR)
+        return
+      }
+      if (officialIconHtml === null) officialIconHtml = svg.innerHTML
+      // React may re-render the trigger and put its own icon back; only touching
+      // the SVG when it differs keeps that from looping.
+      if (svg.innerHTML !== choice.inner) svg.innerHTML = choice.inner
+      svg.setAttribute('viewBox', '0 0 24 24')
+      svg.setAttribute('fill', 'none')
+      svg.setAttribute('stroke', 'currentColor')
+      svg.setAttribute('stroke-width', '1.9')
+      svg.setAttribute('stroke-linecap', 'round')
+      svg.setAttribute('stroke-linejoin', 'round')
+      button.setAttribute(ICON_ATTR, key)
+    }
+
+    function ensureIcon() {
+      const button = startButton()
+      if (button === null) return
+      const key = readIconKey()
+      if (button.getAttribute(ICON_ATTR) !== (key === 'official' ? null : key)) paintIcon(button, key)
+    }
+
+    function closePanel() {
+      if (iconPanel !== null) { iconPanel.remove(); iconPanel = null }
+    }
+
+    function openPanel(button) {
+      closePanel()
+      hideTip()
+      // The official markup is only captured when a custom icon replaces it;
+      // read it off the live button so the first tile has a preview too.
+      if (officialIconHtml === null) {
+        const live = button.querySelector('svg')
+        if (live !== null) officialIconHtml = live.innerHTML
+      }
+      const panel = document.createElement('div')
+      panel.setAttribute(PANEL_ATTR, '')
+      panel.setAttribute('role', 'dialog')
+      panel.setAttribute('aria-label', '更换语音图标')
+
+      const title = document.createElement('div')
+      title.className = 'vs-panel-title'
+      title.textContent = '更换语音图标'
+      panel.appendChild(title)
+
+      const grid = document.createElement('div')
+      grid.className = 'vs-panel-grid'
+      const active = readIconKey()
+      for (const choice of ICON_CHOICES) {
+        const tile = document.createElement('button')
+        tile.type = 'button'
+        tile.className = 'vs-panel-tile'
+        tile.setAttribute('aria-label', choice.label)
+        if (choice.key === active) tile.setAttribute('data-active', '')
+        const box = document.createElement('span')
+        box.className = 'vs-panel-icon'
+        if (choice.inner === null) {
+          box.innerHTML = officialIconHtml !== null ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${officialIconHtml}</svg>` : ''
+        } else {
+          box.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${choice.inner}</svg>`
+        }
+        const name = document.createElement('span')
+        name.className = 'vs-panel-label'
+        name.textContent = choice.label
+        tile.appendChild(box)
+        tile.appendChild(name)
+        tile.addEventListener('click', (event) => {
+          event.preventDefault()
+          event.stopPropagation()
+          writeIconKey(choice.key)
+          ensureIcon()
+          closePanel()
+        })
+        grid.appendChild(tile)
+      }
+      panel.appendChild(grid)
+
+      const foot = document.createElement('div')
+      foot.className = 'vs-panel-foot'
+      foot.textContent = '右键麦克风随时更换 · 选择会被记住'
+      panel.appendChild(foot)
+
+      document.body.appendChild(panel)
+      const rect = button.getBoundingClientRect()
+      const width = panel.offsetWidth || 260
+      const height = panel.offsetHeight || 180
+      const left = Math.min(Math.max(rect.left + rect.width / 2 - width / 2, 8), window.innerWidth - width - 8)
+      const top = rect.top - height - 10 > 8 ? rect.top - height - 10 : rect.bottom + 10
+      panel.style.left = `${Math.round(left)}px`
+      panel.style.top = `${Math.round(top)}px`
+      iconPanel = panel
+    }
+
+    function onPanelKey(event) {
+      if (event.key === 'Escape' && iconPanel !== null) {
+        event.stopPropagation()
+        closePanel()
+      }
+    }
+
+    function onPanelDown(event) {
+      if (iconPanel === null) return
+      const target = event.target instanceof Element ? event.target : null
+      if (target !== null && (iconPanel.contains(target) || target.closest(`[${MIC_ATTR}]`) !== null)) return
+      closePanel()
+    }
+
+    function onIconMenu(event) {
+      const target = event.target instanceof Element ? event.target : null
+      if (target === null || target.closest(`[${MIC_ATTR}]`) === null) return
+      event.preventDefault()
+      event.stopPropagation()
+      const button = startButton()
+      if (button !== null) openPanel(button)
+    }
+
     /** One stylesheet, injected once; strokes win over the theme's own colour. */
     function injectMicStyle() {
       if (document.querySelector(`style[${MIC_ATTR}-style]`) !== null) return
@@ -142,7 +315,30 @@ window.__ModuleLoader__.load({
           transform: translate(-50%, -100%);
           opacity: 0; transition: opacity .12s ease;
         }
-        [${TIP_ATTR}][data-show] { opacity: 1; }`
+        [${TIP_ATTR}][data-show] { opacity: 1; }
+        [${PANEL_ATTR}] {
+          position: fixed; z-index: 2147483000; width: 280px;
+          padding: 12px; border-radius: 14px; background: #fff;
+          border: 1px solid rgba(15, 23, 42, .08);
+          box-shadow: 0 18px 48px rgba(15, 23, 42, .18);
+          font: 500 12px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+          color: #0f172a;
+        }
+        [${PANEL_ATTR}] .vs-panel-title { font-size: 13px; font-weight: 600; margin: 0 0 10px 2px; }
+        [${PANEL_ATTR}] .vs-panel-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+        [${PANEL_ATTR}] .vs-panel-tile {
+          display: flex; flex-direction: column; align-items: center; gap: 6px;
+          padding: 10px 4px 8px; border-radius: 10px; cursor: pointer;
+          border: 1px solid rgba(15, 23, 42, .08); background: #fbfcfe; color: #334155;
+          font: inherit; transition: border-color .12s ease, background .12s ease;
+        }
+        [${PANEL_ATTR}] .vs-panel-tile:hover { border-color: ${MIC_TINT}; background: rgba(47, 102, 255, .06); }
+        [${PANEL_ATTR}] .vs-panel-tile[data-active] { border-color: ${MIC_TINT}; background: rgba(47, 102, 255, .1); color: ${MIC_TINT}; }
+        [${PANEL_ATTR}] .vs-panel-icon { display: flex; width: 26px; height: 26px; color: ${MIC_TINT}; }
+        [${PANEL_ATTR}] .vs-panel-icon svg { width: 26px; height: 26px; }
+        [${PANEL_ATTR}] .vs-panel-label { font-size: 11px; color: #64748b; }
+        [${PANEL_ATTR}] .vs-panel-tile[data-active] .vs-panel-label { color: ${MIC_TINT}; }
+        [${PANEL_ATTR}] .vs-panel-foot { margin-top: 10px; font-size: 11px; color: #94a3b8; }`
       document.head.appendChild(style)
     }
 
@@ -153,6 +349,8 @@ window.__ModuleLoader__.load({
       // A tooltip anchored to a button that just got unmounted would stay on
       // screen forever, since no mouse event fires to close it.
       if (tipButton !== null && !tipButton.isConnected) hideTip()
+      if (iconPanel !== null && button !== null && !button.isConnected) closePanel()
+      ensureIcon()
     }
 
     function ensureTipEl() {
@@ -260,6 +458,9 @@ window.__ModuleLoader__.load({
       document.addEventListener('mouseover', onTipOver, true)
       document.addEventListener('mouseout', onTipOut, true)
       document.addEventListener('pointerover', blockPointer, true)
+      document.addEventListener('contextmenu', onIconMenu, true)
+      document.addEventListener('keydown', onPanelKey, true)
+      document.addEventListener('mousedown', onPanelDown, true)
       if (micObserver !== null) return
       micObserver = new MutationObserver(() => {
         if (micTimer !== null) return
@@ -272,6 +473,10 @@ window.__ModuleLoader__.load({
       document.removeEventListener('mouseover', onTipOver, true)
       document.removeEventListener('mouseout', onTipOut, true)
       document.removeEventListener('pointerover', blockPointer, true)
+      document.removeEventListener('contextmenu', onIconMenu, true)
+      document.removeEventListener('keydown', onPanelKey, true)
+      document.removeEventListener('mousedown', onPanelDown, true)
+      closePanel()
       hideTip()
       if (micObserver !== null) { micObserver.disconnect(); micObserver = null }
       if (micTimer !== null) { clearTimeout(micTimer); micTimer = null }
