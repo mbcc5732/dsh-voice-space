@@ -1,6 +1,7 @@
 # dsh-voice-space
 
 [![DSH Market](./assets/badge-listed-zh.svg)](https://dsh.market/)
+[![npm](https://img.shields.io/npm/v/dsh-voice-space?label=npm&color=2f66ff)](https://www.npmjs.com/package/dsh-voice-space)
 
 在 DeepSeek Harness 的会话输入框里**按住空格说话，松开自动停止并把文字写进草稿**——和豆包同一种手感。短按空格仍然是普通空格，打字完全不受影响。
 
