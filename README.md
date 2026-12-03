@@ -29,7 +29,24 @@
 
 **市场面板**：搜 `dsh-voice-space` 安装，重启应用。
 
-**手动（profile 层）**：
+**npm**（已发布到 npm，`dsh-voice-space@1.1.0`）:
+
+```bash
+npm i dsh-voice-space
+```
+
+然后在 `~/.dsh/profiles/desktop/package.json` 里注册 bundle：
+
+```json
+{
+  "dependencies": { "dsh-voice-space": "^1.1.0" },
+  "dsh": { "profile": { "bundles": ["dsh-voice-space"] } }
+}
+```
+
+在 profile 目录执行 `pnpm install`，重启。
+
+**手动（从仓库 link，改了源码会即时生效）**：
 
 ```bash
 git clone https://github.com/mbcc5732/dsh-voice-space
@@ -40,11 +57,11 @@ git clone https://github.com/mbcc5732/dsh-voice-space
 ```json
 {
   "dependencies": {
-    "@local/dsh-voice-space": "link:C:/path/to/dsh-voice-space"
+    "dsh-voice-space": "link:C:/path/to/dsh-voice-space"
   },
   "dsh": {
     "profile": {
-      "bundles": ["@local/dsh-voice-space"]
+      "bundles": ["dsh-voice-space"]
     }
   }
 }
@@ -110,7 +127,20 @@ The plugin does not record or transcribe anything itself. It maps the space bar 
 
 From the market panel: search `dsh-voice-space`, install, restart DeepSeek Harness.
 
-Manual (profile layer):
+From npm (published as `dsh-voice-space@1.1.0`):
+
+```bash
+npm i dsh-voice-space
+```
+
+```json
+{
+  "dependencies": { "dsh-voice-space": "^1.1.0" },
+  "dsh": { "profile": { "bundles": ["dsh-voice-space"] } }
+}
+```
+
+Manual (profile layer, link a clone so edits take effect immediately):
 
 ```bash
 git clone https://github.com/mbcc5732/dsh-voice-space
@@ -118,8 +148,8 @@ git clone https://github.com/mbcc5732/dsh-voice-space
 
 ```json
 {
-  "dependencies": { "@local/dsh-voice-space": "link:C:/path/to/dsh-voice-space" },
-  "dsh": { "profile": { "bundles": ["@local/dsh-voice-space"] } }
+  "dependencies": { "dsh-voice-space": "link:C:/path/to/dsh-voice-space" },
+  "dsh": { "profile": { "bundles": ["dsh-voice-space"] } }
 }
 ```
 

@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: '@local/dsh-voice-space',
+  id: 'dsh-voice-space',
   factory(require) {
     const React = require('react')
     const h = React.createElement
